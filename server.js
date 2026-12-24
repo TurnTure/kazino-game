@@ -418,12 +418,12 @@ app.get('/api/profile/stats', async (req, res) => {
         const totalBet = games.reduce((s, g) => s + g.bet, 0);
         const totalSessions = games.reduce((s, g) => s + g.sessions, 0);
 
-        // ===== Последние игровые сессии (для блока «Сессии и привычки») =====
+        // ===== Последние игры (только ставки, чтобы совпадало с количеством игр) =====
         const sessionsRes = await pool.query(
             `SELECT reason, delta, created_at
              FROM history
              WHERE username = $1
-               AND (reason LIKE 'game:%' OR reason LIKE 'wheel:%')
+               AND (reason LIKE 'game:%:bet' OR reason LIKE 'wheel:%')
              ORDER BY created_at DESC
              LIMIT 20`,
             [username]
