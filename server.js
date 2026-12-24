@@ -33,7 +33,6 @@ async function initDB() {
             )
         `);
 
-        // На случай, если таблица уже была создана ранее без этой колонки
         await pool.query(`
             ALTER TABLE users ADD COLUMN IF NOT EXISTS last_wheel_spin TIMESTAMP DEFAULT NULL;
         `);
@@ -49,7 +48,6 @@ async function initDB() {
             )
         `);
 
-        // Таблица для использованных промокодов
         await pool.query(`
             CREATE TABLE IF NOT EXISTS used_promocodes (
                 id SERIAL PRIMARY KEY,
@@ -262,7 +260,7 @@ app.post('/api/balance', async (req, res) => {
     }
 });
 
-// ===== Активация промокода (ПРОВЕРКА ОДИН РАЗ НА АККАУНТ) =====
+// ===== Активация промокода =====
 app.post('/api/promo', async (req, res) => {
     const sessionId = req.cookies.session;
     if (!sessionId) return res.status(401).json({ error: 'not logged in' });
@@ -392,7 +390,6 @@ app.get('/api/profile/stats', async (req, res) => {
                 gameId = 'wheel';
                 isBet = delta < 0;
             } else {
-                // promo и прочее — в игры не включаем
                 continue;
             }
 
@@ -421,13 +418,38 @@ app.get('/api/profile/stats', async (req, res) => {
         const totalBet = games.reduce((s, g) => s + g.bet, 0);
         const totalSessions = games.reduce((s, g) => s + g.sessions, 0);
 
+        // ===== Последние игровые сессии (для блока «Сессии и привычки») =====
+        const sessionsRes = await pool.query(
+            `SELECT reason, delta, created_at
+             FROM history
+             WHERE username = $1
+               AND (reason LIKE 'game:%' OR reason LIKE 'wheel:%')
+             ORDER BY created_at DESC
+             LIMIT 20`,
+            [username]
+        );
+
+        const recentSessions = sessionsRes.rows.map(r => {
+            const reason = r.reason || '';
+            let gameId = null;
+            if (reason.startsWith('game:')) gameId = reason.split(':')[1];
+            else if (reason.startsWith('wheel:')) gameId = 'wheel';
+
+            return {
+                game: GAME_NAMES[gameId] || gameId || '—',
+                delta: Number(r.delta) || 0,
+                date: r.created_at
+            };
+        });
+
         res.json({
             userName: username,
             totalWon,
             totalBet,
             netResult: totalWon - totalBet,
             sessionsCount: totalSessions,
-            games
+            games,
+            recentSessions
         });
 
     } catch (err) {

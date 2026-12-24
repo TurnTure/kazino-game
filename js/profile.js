@@ -27,10 +27,6 @@ async function loadProfileStats() {
         const netEl = document.getElementById('statNet');
         if (netEl) {
             netEl.textContent = (data.netResult > 0 ? '+' : '') + formatMoney(data.netResult);
-            if (data.netResult >= 0) {
-                netEl.parentElement.classList.remove('stat-card--negative');
-                netEl.parentElement.classList.add('stat-card--positive');
-            }
         }
 
         const sessionsEl = document.getElementById('statSessions');
@@ -42,8 +38,19 @@ async function loadProfileStats() {
             tableBody.innerHTML = '';
 
             if (!data.games || data.games.length === 0) {
-                tableBody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding: 20px;">Вы ещё не играли в игры</td></tr>';
+                tableBody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding: 20px;">Вы ещё не играли в игры</td></tr>';
             } else {
+                // Строка "Все игры" сверху
+                const totalRow = document.createElement('tr');
+                totalRow.innerHTML = `
+                    <td><img src="./img/Знак.png" width="24" style="vertical-align: middle; margin-right: 8px;"> Все игры</td>
+                    <td>${Math.round(data.totalBet)}</td>
+                    <td>${Math.round(data.totalWon)}</td>
+                    <td class="${data.netResult >= 0 ? 'text-green' : 'text-red'}">${Math.round(data.netResult)}</td>
+                    <td>${data.sessionsCount}</td>
+                `;
+                tableBody.appendChild(totalRow);
+
                 data.games.forEach(game => {
                     const row = document.createElement('tr');
                     row.innerHTML = `
@@ -51,7 +58,6 @@ async function loadProfileStats() {
                         <td>${Math.round(game.bet)}</td>
                         <td>${Math.round(game.won)}</td>
                         <td class="${game.net >= 0 ? 'text-green' : 'text-red'}">${Math.round(game.net)}</td>
-                        <td>-</td>
                         <td>${game.sessions}</td>
                     `;
                     tableBody.appendChild(row);
@@ -59,9 +65,28 @@ async function loadProfileStats() {
             }
         }
 
-        // 4. Обновляем блок "Сессии и привычки" (общее количество)
+        // 4. Счётчик сессий
         const sessionsCountEl = document.getElementById('sessionsCount');
         if (sessionsCountEl) sessionsCountEl.textContent = data.sessionsCount;
+
+        // 5. Список последних игр (recentSessions)
+        const sessionList = document.getElementById('sessionList');
+        if (sessionList && data.recentSessions) {
+            if (data.recentSessions.length === 0) {
+                sessionList.innerHTML = '<p style="font-family: sans-serif; color: #8A7461; font-size: 13px;">Вы ещё не играли</p>';
+            } else {
+                sessionList.innerHTML = data.recentSessions.map(s => {
+                    const sign = s.delta >= 0 ? '+' : '';
+                    const cls = s.delta >= 0 ? 'text-green' : 'text-red';
+                    return `
+                        <div class="session-item">
+                            <div class="session-name">${s.game}</div>
+                            <div class="session-time ${cls}">${sign}${Math.round(s.delta)} ШР</div>
+                        </div>
+                    `;
+                }).join('');
+            }
+        }
 
     } catch (e) {
         console.error('Не удалось загрузить статистику:', e);

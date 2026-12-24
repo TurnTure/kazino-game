@@ -48,7 +48,7 @@
     <!-- Основной контент -->
     <div class="profile-content">
         <h1 class="page-title">Моя игровая активность</h1>
-        <p class="page-subtitle">Здесь видно, сколько валюты уходит на игры — и когда пора сделать паузу.</p>
+        <p class="page-subtitle">Здесь видно, сколько валюты уходит на игры и как идут дела.</p>
 
         <!-- Верхние карточки -->
         <div class="stats-grid">
@@ -74,20 +74,11 @@
             </div>
         </div>
 
-        <!-- Блок предупреждения -->
-        <div class="alert-block">
-            <div class="alert-block__icon">⚠️</div>
-            <div class="alert-block__text">
-                <h3>Самая длинная сессия — 95 мин</h3>
-                <p>Из 35 сессий 5 длились больше 60 мин. Частые потери и всплеск скуки — тоже маркер. Возьми паузу.</p>
-            </div>
-        </div>
-
         <!-- Таблица истории игр -->
         <div class="table-section">
             <div class="table-header">
                 <h2>В какие игры уходят время и валюта</h2>
-                <span>Последние 7 дней</span>
+                <span>За всё время</span>
             </div>
             <table class="stats-table">
                 <thead>
@@ -96,7 +87,6 @@
                         <th>Ставки</th>
                         <th>Начисления</th>
                         <th>Результат</th>
-                        <th>Время</th>
                         <th>Сессий</th>
                     </tr>
                 </thead>
@@ -107,114 +97,28 @@
                         <td id="tableBet">0</td>
                         <td id="tableWon">0</td>
                         <td id="tableNet" class="text-red">0</td>
-                        <td>-</td>
                         <td id="tableSessions">0</td>
                     </tr>
                 </tbody>
             </table>
         </div>
 
-        <!-- НИЖНИЙ БЛОК: Сессии и Мои ограничения -->
-        <div class="bottom-grid">
-            <!-- Сессии и привычки -->
-            <div class="sessions-block">
-                <div class="sessions-header">
-                    <h3>Сессии и привычки</h3>
-                    <span class="badge">Последние 7 дней</span>
-                </div>
-                <div class="sessions-stats">
-                    <div class="sessions-stat-item">
-                        <div class="value" id="sessionsCount">0</div>
-                        <div class="label">сессии за неделю</div>
-                    </div>
-                    <div class="sessions-stat-item">
-                        <div class="value">-</div>
-                        <div class="label">средняя длительность</div>
-                    </div>
-                    <div class="sessions-stat-item">
-                        <div class="value">-</div>
-                        <div class="label">самая длинная</div>
-                    </div>
-                </div>
-                <p class="sessions-hint">Выборка: 3 последние сессии из 32 — результат за всё сессию</p>
-                
-                <div class="session-list">
-                    <p style="font-family: sans-serif; color: #8A7461; font-size: 13px;">История сессий пока пуста...</p>
+        <!-- Блок: Сессии и последние игры -->
+        <div class="sessions-block">
+            <div class="sessions-header">
+                <h3>Сессии и последние игры</h3>
+                <span class="badge">Последние игры</span>
+            </div>
+            <div class="sessions-stats">
+                <div class="sessions-stat-item">
+                    <div class="value" id="sessionsCount">0</div>
+                    <div class="label">сессий за всё время</div>
                 </div>
             </div>
 
-            <!-- Мои ограничения -->
-            <div class="limits-block">
-                <div class="limits-header">
-                    <h3>Мои ограничения</h3>
-                    <span style="font-size: 24px;">🛡️</span>
-                </div>
-                <p class="limits-subtitle">Ваши ограничения для спокойной игры. На этой странице показан пример настроек.</p>
-                
-                <div class="limit-row">
-                    <div class="limit-info">
-                        <div class="limit-title">Частые потери за 7 дней</div>
-                        <div class="limit-desc">Свыше 5 000 ШР, превышение в 2 500 ШР</div>
-                    </div>
-                    <div class="limit-badge">4 000 ШР ✏️</div>
-                </div>
-
-                <div class="limit-row">
-                    <div class="limit-info">
-                        <div class="limit-title">Время в день</div>
-                        <div class="limit-desc">Сегодня 2 ч 40 м · превышение 40 мин</div>
-                    </div>
-                    <div class="limit-badge">2 часа ✏️</div>
-                </div>
-
-                <div class="limit-row">
-                    <div class="limit-info">
-                        <div class="limit-title">Одна сессия</div>
-                        <div class="limit-desc">Максимум 95 мин · превышение 35 мин</div>
-                    </div>
-                    <div class="limit-badge">60 мин ✏️</div>
-                </div>
-
-                <div class="pause-block">
-                    <div class="pause-info">
-                        <div class="limit-title">Время на перерыв</div>
-                        <div class="limit-desc">Пауза на 24 часа без доступа к играм. Действует только в качестве напоминания.</div>
-                    </div>
-                    <button class="btn-pause">Взять паузу</button>
-                </div>
+            <div class="session-list" id="sessionList">
+                <p style="font-family: sans-serif; color: #8A7461; font-size: 13px;">Загрузка...</p>
             </div>
-        </div>
-
-        <!-- Блок: Как меняются карточки -->
-        <div class="cards-info-block">
-            <div class="cards-header">
-                <h3>Как меняются карточки при росте показателей</h3>
-                <span>Предыдущий период интерфейса, на данном</span>
-            </div>
-            <div class="cards-grid">
-                <div class="card-status card-status--green">
-                    <div class="card-status__icon">📈</div>
-                    <div>
-                        <strong>В пределах лимита</strong>
-                        <p>≥ 80% часового лимита</p>
-                    </div>
-                </div>
-                <div class="card-status card-status--yellow">
-                    <div class="card-status__icon">⚠️</div>
-                    <div>
-                        <strong>Близко к лимиту</strong>
-                        <p>80–100% часового лимита</p>
-                    </div>
-                </div>
-                <div class="card-status card-status--red">
-                    <div class="card-status__icon">🛑</div>
-                    <div>
-                        <strong>Лимит превышен</strong>
-                        <p>>100% часового лимита</p>
-                    </div>
-                </div>
-            </div>
-            <p class="cards-footer">Цвет, значения и текст меняются вместе. Состояние рассчитывается относительно выбранного дневного лимита или соответствующего периода.</p>
         </div>
 
     </div>
@@ -223,6 +127,6 @@
 <script src="./shared/auth-state.js"></script>
 <script src="./shared/header.js"></script>
 <script src="./js/balance.js"></script>
-<script src="./js/profile.js"></script> <!-- Подключаем скрипт профиля -->
+<script src="./js/profile.js"></script>
 </body>
 </html>
