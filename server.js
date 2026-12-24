@@ -218,7 +218,7 @@ app.get('/api/balance', async (req, res) => {
     try {
         const result = await pool.query('SELECT balance FROM users WHERE id = $1', [session.userId]);
         if (result.rows.length === 0) return res.status(401).json({ error: 'user not found' });
-        
+
         let balance = Number(result.rows[0].balance);
         if (isNaN(balance)) balance = 0;
 
@@ -292,22 +292,18 @@ app.post('/api/promo', async (req, res) => {
         const user = userResult.rows[0];
         if (!user) return res.status(401).json({ error: 'user not found' });
 
-        // Проверяем, активировал ли он его уже
         const checkResult = await pool.query('SELECT * FROM used_promocodes WHERE username = $1 AND code = $2', [user.username, normalizedCode]);
-        
+
         if (checkResult.rows.length > 0) {
             return res.status(400).json({ error: 'Этот промокод уже активирован' });
         }
 
-        // Сохраняем активацию
         await pool.query('INSERT INTO used_promocodes (username, code) VALUES ($1, $2)', [user.username, normalizedCode]);
 
-        // Меняем баланс
         let currentBalance = Number(user.balance) || 0;
         const newBalance = Math.max(0, currentBalance + delta);
         await pool.query('UPDATE users SET balance = $1 WHERE id = $2', [newBalance, session.userId]);
 
-        // Пишем в историю
         await pool.query(
             'INSERT INTO history (username, delta, reason, balance) VALUES ($1, $2, $3, $4)',
             [user.username, delta, `promo:${normalizedCode}`, newBalance]
@@ -331,22 +327,22 @@ app.post('/api/wheel/spin', async (req, res) => {
     try {
         const result = await pool.query('SELECT last_wheel_spin FROM users WHERE id = $1', [session.userId]);
         if (result.rows.length === 0) return res.status(401).json({ error: 'user not found' });
-        
+
         const lastSpin = result.rows[0].last_wheel_spin;
         const now = new Date();
-        
+
         if (lastSpin) {
             const timeDiff = now - new Date(lastSpin);
             const hoursDiff = timeDiff / (1000 * 60 * 60);
-            
+
             if (hoursDiff < 24) {
                 const hoursLeft = Math.round(24 - hoursDiff);
                 return res.status(400).json({ error: `Крутить можно раз в 24 часа. Осталось ждать ${hoursLeft} ч.` });
             }
         }
-        
+
         await pool.query('UPDATE users SET last_wheel_spin = NOW() WHERE id = $1', [session.userId]);
-        
+
         res.json({ ok: true });
     } catch (err) {
         console.error(err);
@@ -367,42 +363,71 @@ app.get('/api/profile/stats', async (req, res) => {
         if (userResult.rows.length === 0) return res.status(401).json({ error: 'user not found' });
         const username = userResult.rows[0].username;
 
-        const statsResult = await pool.query(`
-            SELECT 
-                CASE 
-                    WHEN reason LIKE '%pickaxe%' THEN 'Falling Pickaxe'
-                    WHEN reason LIKE '%voenkomat%' OR reason LIKE '%mail%' THEN 'Почтовая лихорадка'
-                    WHEN reason LIKE '%wheel%' OR reason LIKE '%game%' THEN 'Колесо фортуны'
-                    ELSE 'Другое'
-                END as game_name,
-                COALESCE(SUM(CASE WHEN delta > 0 THEN delta ELSE 0 END), 0) as total_won,
-                COALESCE(SUM(CASE WHEN delta < 0 THEN ABS(delta) ELSE 0 END), 0) as total_bet,
-                COUNT(CASE WHEN reason LIKE '%bet%' OR reason LIKE '%spin%' THEN 1 END) as sessions_count
-            FROM history 
-            WHERE username = $1
-            GROUP BY game_name
-            HAVING COUNT(*) > 0
-        `, [username]);
+        const historyRes = await pool.query(
+            'SELECT delta, reason, created_at FROM history WHERE username = $1 ORDER BY created_at ASC',
+            [username]
+        );
 
-        const games = statsResult.rows.map(row => ({
-            name: row.game_name,
-            won: Number(row.total_won) || 0,
-            bet: Number(row.total_bet) || 0,
-            net: (Number(row.total_won) || 0) - (Number(row.total_bet) || 0),
-            sessions: parseInt(row.sessions_count, 10)
+        const GAME_NAMES = {
+            voenkomat: 'Военкомат',
+            pickaxe: 'Falling Pickaxe',
+            kalina: 'Kalina Rush',
+            wheel: 'Колесо фортуны'
+        };
+
+        const gamesMap = {};
+
+        for (const row of historyRes.rows) {
+            const reason = row.reason || '';
+            const delta = Number(row.delta) || 0;
+
+            let gameId = null;
+            let isBet = false;
+
+            if (reason.startsWith('game:')) {
+                const parts = reason.split(':');
+                gameId = parts[1];
+                isBet = parts[2] === 'bet';
+            } else if (reason.startsWith('wheel:')) {
+                gameId = 'wheel';
+                isBet = delta < 0;
+            } else {
+                // promo и прочее — в игры не включаем
+                continue;
+            }
+
+            if (!gamesMap[gameId]) {
+                gamesMap[gameId] = { bet: 0, won: 0, sessions: new Set() };
+            }
+
+            if (isBet || delta < 0) {
+                gamesMap[gameId].bet += Math.abs(delta);
+                gamesMap[gameId].sessions.add(new Date(row.created_at).getTime());
+            } else {
+                gamesMap[gameId].won += delta;
+            }
+        }
+
+        const games = Object.entries(gamesMap).map(([id, g]) => ({
+            id,
+            name: GAME_NAMES[id] || id,
+            bet: g.bet,
+            won: g.won,
+            net: g.won - g.bet,
+            sessions: g.sessions.size
         }));
 
-        const totalWon = games.reduce((sum, g) => sum + g.won, 0);
-        const totalBet = games.reduce((sum, g) => sum + g.bet, 0);
-        const totalSessions = games.reduce((sum, g) => sum + g.sessions, 0);
+        const totalWon = games.reduce((s, g) => s + g.won, 0);
+        const totalBet = games.reduce((s, g) => s + g.bet, 0);
+        const totalSessions = games.reduce((s, g) => s + g.sessions, 0);
 
         res.json({
             userName: username,
-            totalWon: totalWon,
-            totalBet: totalBet,
+            totalWon,
+            totalBet,
             netResult: totalWon - totalBet,
             sessionsCount: totalSessions,
-            games: games
+            games
         });
 
     } catch (err) {

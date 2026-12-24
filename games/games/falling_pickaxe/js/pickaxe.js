@@ -363,7 +363,7 @@ async function startGame() {
     }
 
     if (typeof addBalance === 'function') {
-        addBalance(-realBet, 'pickaxe:bet');
+        addBalance(-realBet, 'game:pickaxe:bet');
     }
 
     if (bonusModal) bonusModal.classList.remove('is-open');
@@ -386,7 +386,7 @@ function stopGame() {
     if (drillHp) drillHp.style.opacity = '0'; 
 
     if (currentCash > 0 && typeof addBalance === 'function') {
-        addBalance(currentCash, 'pickaxe:win');
+        addBalance(currentCash, 'game:pickaxe:win');
     }
 
     setTimeout(() => { generateField(); }, 1500);

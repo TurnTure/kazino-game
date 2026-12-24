@@ -228,7 +228,7 @@ function tryStartRound() {
         return;
     }
 
-    addBalance(-state.bet, 'voenkomat:bet');
+    addBalance(-state.bet, 'game:voenkomat:bet');
     startRound();
 }
 
@@ -321,7 +321,7 @@ playBtn.addEventListener('click', async () => {
 
     if (state.isPlaying) {
         if (state.opensMade >= CONFIG.minOpens) {
-            addBalance(state.roundSum, 'voenkomat:win');
+            addBalance(state.roundSum, 'game:voenkomat:win');
             showMessage(`+${state.roundSum} огоньков`, '#2E7D32');
             finishRound(false); 
         }

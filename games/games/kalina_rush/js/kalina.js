@@ -213,7 +213,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         if (typeof addBalance === 'function') {
-            addBalance(-bet, 'kalina:bet');
+            addBalance(-bet, 'game:kalina:bet');
         }
 
         isPlaying = true;
@@ -280,7 +280,7 @@ document.addEventListener('DOMContentLoaded', () => {
         
         if (typeof addBalance === 'function') {
             if (win > 0) {
-                addBalance(win, 'kalina:win');
+                addBalance(win, 'game:kalina:win');
             }
         }
         
