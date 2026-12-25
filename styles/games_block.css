@@ -120,8 +120,8 @@
 }
 
 .game-card__image img[alt="Kalina Rush"] {
-    object-fit: contain;
-    object-position: center;
+    object-fit: cover;
+    object-position: center 15%;
 }
 
 .game-card:hover .game-card__image img {
