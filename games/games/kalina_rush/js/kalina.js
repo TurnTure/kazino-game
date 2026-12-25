@@ -21,20 +21,20 @@ document.addEventListener('DOMContentLoaded', () => {
     let distance = 0;
 
     // --- НАСТРОЙКИ ---
-    const MULTIPLIER_GROWTH = 1.00 / 600; 
-    const BASE_CRASH_CHANCE = 0.002; 
+    const MULTIPLIER_GROWTH = 1.00 / 600;
+    const BASE_CRASH_CHANCE = 0.002;
     let currentCrashChance = BASE_CRASH_CHANCE;
 
     const ROAD_WIDTH = 800;
-    const CAR_WIDTH = 80;  
-    const CAR_HEIGHT = 140; 
+    const CAR_WIDTH = 80;
+    const CAR_HEIGHT = 140;
 
     // Создаем объекты картинок
     const playerCarImage = new Image();
-    playerCarImage.src = '/games/games/kalina_rush/img/Kalina.png'; 
-    
+    playerCarImage.src = '/games/games/kalina_rush/img/Kalina.png';
+
     const enemyCarImage = new Image();
-    enemyCarImage.src = '/games/games/kalina_rush/img/BMW.png'; 
+    enemyCarImage.src = '/games/games/kalina_rush/img/BMW.png';
 
     // КАК ТОЛЬКО ЛЮБАЯ ИЗ НИХ ЗАГРУЗИТСЯ - ПЕРЕРИСОВЫВАЕМ ЭКРАН
     playerCarImage.onload = () => { if (!isPlaying) draw(); };
@@ -52,14 +52,79 @@ document.addEventListener('DOMContentLoaded', () => {
     let enemyCars = [];
     let enemySpawnTimer = 0;
     let laneChangeTimer = 0;
-    const ENEMY_SPAWN_RATE = 150; 
+    const ENEMY_SPAWN_RATE = 150;
+
+    // ===== УПРАВЛЕНИЕ СТАВКОЙ =====
+    const btnMinus = document.getElementById('btnMinus');
+    const btnPlus = document.getElementById('btnPlus');
+    const displayBet = document.getElementById('displayBet');
+    const quickBetBtns = document.querySelectorAll('.quick-bets button');
+
+    const MIN_BET = 100;
+    const BET_STEP = 50;
+
+    function updateBetUI() {
+        let bet = parseInt(betInput.value, 10);
+        if (isNaN(bet) || bet < MIN_BET) bet = MIN_BET;
+
+        betInput.value = bet;
+        if (displayBet) displayBet.textContent = bet + ' ₽';
+
+        quickBetBtns.forEach(btn => {
+            btn.classList.toggle('active', parseInt(btn.dataset.bet, 10) === bet);
+        });
+    }
+
+    if (btnMinus) {
+        btnMinus.addEventListener('click', () => {
+            if (isPlaying) return;
+            let bet = parseInt(betInput.value, 10) || MIN_BET;
+            bet = Math.max(MIN_BET, bet - BET_STEP);
+            betInput.value = bet;
+            updateBetUI();
+        });
+    }
+
+    if (btnPlus) {
+        btnPlus.addEventListener('click', () => {
+            if (isPlaying) return;
+            let bet = parseInt(betInput.value, 10) || MIN_BET;
+            bet = bet + BET_STEP;
+            betInput.value = bet;
+            updateBetUI();
+        });
+    }
+
+    quickBetBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+            if (isPlaying) return;
+            const value = parseInt(btn.dataset.bet, 10);
+            if (!isNaN(value)) {
+                betInput.value = value;
+                updateBetUI();
+            }
+        });
+    });
+
+    if (betInput) {
+        betInput.addEventListener('input', () => {
+            let bet = parseInt(betInput.value, 10);
+            if (!isNaN(bet) && bet >= MIN_BET && displayBet) {
+                displayBet.textContent = bet + ' ₽';
+            }
+        });
+
+        betInput.addEventListener('blur', () => {
+            updateBetUI();
+        });
+    }
 
     // ===== Отрисовка =====
     function draw() {
         ctx.clearRect(0, 0, canvas.width, canvas.height);
-        
+
         ctx.imageSmoothingEnabled = true;
-        ctx.imageSmoothingQuality = 'high'; 
+        ctx.imageSmoothingQuality = 'high';
 
         // Дорога
         ctx.fillStyle = '#1a1a1a';
@@ -72,8 +137,8 @@ document.addEventListener('DOMContentLoaded', () => {
         ctx.fillStyle = '#444';
         let lineOffset = (distance * speed) % 80;
         for (let i = -80; i < canvas.height; i += 80) {
-            ctx.fillRect(canvas.width * 0.375, i + lineOffset, 4, 40); 
-            ctx.fillRect(canvas.width * 0.625, i + lineOffset, 4, 40); 
+            ctx.fillRect(canvas.width * 0.375, i + lineOffset, 4, 40);
+            ctx.fillRect(canvas.width * 0.625, i + lineOffset, 4, 40);
         }
 
         // Враги (BMW)
@@ -82,14 +147,13 @@ document.addEventListener('DOMContentLoaded', () => {
                 ctx.shadowColor = 'rgba(0, 0, 0, 0.6)';
                 ctx.shadowBlur = 10;
                 ctx.shadowOffsetY = 5;
-                
-                // Рисуем BMW (перевернутую)
+
                 ctx.save();
                 ctx.translate(car.x, car.y + CAR_HEIGHT);
                 ctx.scale(1, -1);
                 ctx.drawImage(enemyCarImage, -CAR_WIDTH/2, 0, CAR_WIDTH, CAR_HEIGHT);
                 ctx.restore();
-                
+
                 ctx.shadowColor = 'transparent';
                 ctx.shadowBlur = 0;
                 ctx.shadowOffsetY = 0;
@@ -104,19 +168,18 @@ document.addEventListener('DOMContentLoaded', () => {
         // Наша машина (Калина)
         ctx.beginPath();
         playerCar.x += (playerCar.targetX - playerCar.x) * 0.1;
-        
+
         if (playerCarImage.complete && playerCarImage.naturalWidth !== 0) {
             ctx.shadowColor = 'rgba(0, 0, 0, 0.6)';
             ctx.shadowBlur = 15;
             ctx.shadowOffsetY = 8;
-            
+
             ctx.drawImage(playerCarImage, playerCar.x - CAR_WIDTH/2, playerCar.y, CAR_WIDTH, CAR_HEIGHT);
-            
+
             ctx.shadowColor = 'transparent';
             ctx.shadowBlur = 0;
             ctx.shadowOffsetY = 0;
         } else {
-            // Заглушка (белый квадрат)
             ctx.fillStyle = '#e0e0e0';
             ctx.beginPath();
             ctx.roundRect(playerCar.x - CAR_WIDTH/2, playerCar.y, CAR_WIDTH, CAR_HEIGHT, 10);
@@ -129,15 +192,15 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!isPlaying) return;
 
         distance += 1;
-        currentMultiplier += MULTIPLIER_GROWTH; 
-        
+        currentMultiplier += MULTIPLIER_GROWTH;
+
         if (currentMultiplier > 2.0) {
             currentCrashChance = BASE_CRASH_CHANCE + ((currentMultiplier - 2.0) * 0.002);
         }
 
         if (currentMultiplier >= 20.0) {
             currentMultiplier = 20.0;
-            cashout(); 
+            cashout();
             return;
         }
 
@@ -202,13 +265,13 @@ document.addEventListener('DOMContentLoaded', () => {
         if (isPlaying) return;
 
         const bet = Number(betInput.value);
-        
+
         if (typeof canAfford === 'function' && !canAfford(bet)) {
             showMessage('Недостаточно средств', '#C8552B');
             return;
         }
-        if (bet < 10) {
-            showMessage('Минимальная ставка 10 ₽', '#C8552B');
+        if (bet < MIN_BET) {
+            showMessage(`Минимальная ставка ${MIN_BET} ₽`, '#C8552B');
             return;
         }
 
@@ -221,17 +284,17 @@ document.addEventListener('DOMContentLoaded', () => {
         currentCrashChance = BASE_CRASH_CHANCE;
         distance = 0;
         speed = 5;
-        enemyCars = []; 
+        enemyCars = [];
         enemySpawnTimer = 0;
         laneChangeTimer = 0;
-        
+
         multiplierValue.textContent = 'x0.00';
         multiplierValue.style.color = '#d4ff00';
         startOverlay.style.display = 'none';
         crashOverlay.style.display = 'none';
         engineOverlay.style.display = 'none';
         winOverlay.style.display = 'none';
-        
+
         actionBtn.textContent = 'ЗАБРАТЬ';
         actionBtn.classList.add('cashout');
 
@@ -267,25 +330,25 @@ document.addEventListener('DOMContentLoaded', () => {
     // ===== ЗАБРАТЬ ВЫИГРЫШ =====
     function cashout() {
         if (!isPlaying) return;
-        
+
         isPlaying = false;
         cancelAnimationFrame(gameLoop);
 
         multiplierValue.style.color = '#fff';
         actionBtn.textContent = 'НАЧАТЬ ЗАЕЗД';
         actionBtn.classList.remove('cashout');
-        
+
         const bet = Number(betInput.value);
-        const win = Math.floor(bet * currentMultiplier); 
-        
+        const win = Math.floor(bet * currentMultiplier);
+
         if (typeof addBalance === 'function') {
             if (win > 0) {
                 addBalance(win, 'game:kalina:win');
             }
         }
-        
+
         const winAmountText = document.getElementById('winAmountText');
-        
+
         if (win > 0) {
             winAmountText.textContent = `Вы забрали: +${win} ₽ (x${currentMultiplier.toFixed(2)})`;
             winAmountText.style.color = '#a5d6a7';
@@ -293,7 +356,7 @@ document.addEventListener('DOMContentLoaded', () => {
             winAmountText.textContent = `Вы забрали: 0 ₽ (x${currentMultiplier.toFixed(2)})`;
             winAmountText.style.color = '#ff3333';
         }
-        
+
         winOverlay.style.display = 'block';
 
         setTimeout(() => {
@@ -313,6 +376,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    // Первичная отрисовка
+    // Первичная инициализация ставки и отрисовка
+    updateBetUI();
     draw();
 });
