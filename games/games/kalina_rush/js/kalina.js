@@ -36,7 +36,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const enemyCarImage = new Image();
     enemyCarImage.src = '/games/games/kalina_rush/img/BMW.png';
 
-    // КАК ТОЛЬКО ЛЮБАЯ ИЗ НИХ ЗАГРУЗИТСЯ - ПЕРЕРИСОВЫВАЕМ ЭКРАН
     playerCarImage.onload = () => { if (!isPlaying) draw(); };
     enemyCarImage.onload = () => { if (!isPlaying) draw(); };
 
@@ -63,6 +62,12 @@ document.addEventListener('DOMContentLoaded', () => {
     const MIN_BET = 100;
     const BET_STEP = 50;
 
+    // Текущий баланс (из balance.js)
+    function getCurrentBalance() {
+        if (typeof getBalance === 'function') return getBalance();
+        return 0;
+    }
+
     function updateBetUI() {
         let bet = parseInt(betInput.value, 10);
         if (isNaN(bet) || bet < MIN_BET) bet = MIN_BET;
@@ -73,6 +78,44 @@ document.addEventListener('DOMContentLoaded', () => {
         quickBetBtns.forEach(btn => {
             btn.classList.toggle('active', parseInt(btn.dataset.bet, 10) === bet);
         });
+
+        updatePlayButtonState();
+    }
+
+    // ===== БЛОКИРОВКА КНОПКИ «НАЧАТЬ ЗАЕЗД» =====
+    function updatePlayButtonState() {
+        if (!actionBtn) return;
+
+        // Если игра уже идёт — кнопка всегда активна (она сейчас «ЗАБРАТЬ»)
+        if (isPlaying) {
+            actionBtn.disabled = false;
+            actionBtn.style.opacity = '';
+            actionBtn.style.cursor = '';
+            return;
+        }
+
+        const bet = parseInt(betInput.value, 10);
+
+        if (isNaN(bet) || bet < MIN_BET) {
+            actionBtn.disabled = true;
+            actionBtn.textContent = 'Неверная ставка';
+            actionBtn.style.opacity = '0.5';
+            actionBtn.style.cursor = 'not-allowed';
+            return;
+        }
+
+        if (bet > getCurrentBalance()) {
+            actionBtn.disabled = true;
+            actionBtn.textContent = 'Недостаточно средств';
+            actionBtn.style.opacity = '0.5';
+            actionBtn.style.cursor = 'not-allowed';
+            return;
+        }
+
+        actionBtn.disabled = false;
+        actionBtn.textContent = 'НАЧАТЬ ЗАЕЗД';
+        actionBtn.style.opacity = '';
+        actionBtn.style.cursor = '';
     }
 
     if (btnMinus) {
@@ -112,6 +155,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!isNaN(bet) && bet >= MIN_BET && displayBet) {
                 displayBet.textContent = bet + ' ₽';
             }
+            updatePlayButtonState();
         });
 
         betInput.addEventListener('blur', () => {
@@ -267,11 +311,11 @@ document.addEventListener('DOMContentLoaded', () => {
         const bet = Number(betInput.value);
 
         if (typeof canAfford === 'function' && !canAfford(bet)) {
-            showMessage('Недостаточно средств', '#C8552B');
+            updatePlayButtonState();
             return;
         }
         if (bet < MIN_BET) {
-            showMessage(`Минимальная ставка ${MIN_BET} ₽`, '#C8552B');
+            updatePlayButtonState();
             return;
         }
 
@@ -297,6 +341,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
         actionBtn.textContent = 'ЗАБРАТЬ';
         actionBtn.classList.add('cashout');
+        actionBtn.disabled = false;
+        actionBtn.style.opacity = '';
+        actionBtn.style.cursor = '';
 
         playerCar.laneIndex = 1;
         playerCar.x = LANES[1];
@@ -314,6 +361,7 @@ document.addEventListener('DOMContentLoaded', () => {
         crashOverlay.style.display = 'block';
         actionBtn.textContent = 'ЕЩЕ РАЗ';
         actionBtn.classList.remove('cashout');
+        updatePlayButtonState();
         draw();
     }
 
@@ -324,6 +372,7 @@ document.addEventListener('DOMContentLoaded', () => {
         engineOverlay.style.display = 'block';
         actionBtn.textContent = 'ЕЩЕ РАЗ';
         actionBtn.classList.remove('cashout');
+        updatePlayButtonState();
         draw();
     }
 
@@ -364,11 +413,13 @@ document.addEventListener('DOMContentLoaded', () => {
             startOverlay.style.display = 'block';
             multiplierValue.textContent = 'x0.00';
             multiplierValue.style.color = '#d4ff00';
+            updatePlayButtonState();
             draw();
         }, 2000);
     }
 
     actionBtn.addEventListener('click', () => {
+        if (actionBtn.disabled) return;
         if (!isPlaying) {
             startGame();
         } else {
@@ -376,7 +427,15 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    // Первичная инициализация ставки и отрисовка
+    // Первичная инициализация
     updateBetUI();
+
+    // Когда баланс загрузится с сервера — обновляем состояние кнопки
+    if (window.balanceReady) {
+        window.balanceReady.then(() => {
+            updatePlayButtonState();
+        });
+    }
+
     draw();
 });
